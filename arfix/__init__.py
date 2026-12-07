@@ -21,4 +21,4 @@ from arfix.uninstall import uninstall_self
 
 __all__ = ["fix", "fix_line", "has_arabic", "main", "run_wrapped", "uninstall_self"]
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
