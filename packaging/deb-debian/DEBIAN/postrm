@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+case "${1:-}" in
+    remove|purge)
+        echo "arfix: removing its private Python environment..."
+        rm -rf /opt/arfix/venv
+        rmdir /opt/arfix 2>/dev/null || true
+        ;;
+esac
+
+exit 0

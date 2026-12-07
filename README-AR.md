@@ -1,5 +1,9 @@
 # arfix
 
+**المسؤول عن المشروع:** MOHAMED SAYED AHMED
+**بريد التواصل:** ghost.bmg2011@gmail.com
+
+
 **بيصلح ظهور النص العربي المكسور في التيرمنال — مبني خصيصًا لـ Termux وأي توزيعة لينكس مبنية على Debian.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -25,17 +29,17 @@ Termux والكتير من بيئات التيرمنال البسيطة في ل�
 
 ده بيشتغل مع **أي خط عادي** فيه رموز يونيكود عربي. مش محتاج خط خاص، ولا إعدادات locale في النظام، ولا تغيير الـ terminal emulator.
 
-### ليه بيتركب نضيف على Termux تحديدًا
+### الاعتماديات والتوافقية
 
-النسخ الأقدم من الأداة دي كانت معتمدة على مكتبة `python-bidi` عشان الـ BiDi reordering. النسخ الحديثة من `python-bidi` محتاجة تجميع (compile) امتداد Rust عن طريق `maturin`، و`rustup` مش بيدعم الـ target بتاع أندرويد (`aarch64-unknown-linux-android`) — فالتركيب بيفشل تمامًا على Termux.
-
-`arfix` بيتجنب المشكلة دي خالص. معتمد بس على مكتبة [`arabic-reshaper`](https://pypi.org/project/arabic-reshaper/) (بايثون خالص، من غير أي امتدادات مجمّعة) للـ shaping، وعامل بنفسه منطق BiDi بسيط وبايثون خالص للحالة الشائعة في output التيرمنال (سطر عربي، ممكن يكون فيه لاتيني أو أرقام مخلوطة معاه). من غير Rust، من غير أي خطوة build أصلية، من غير أي compiler — التركيب فوري على Termux، وعلى أي توزيعة مبنية على Debian، من غير أي مشاكل.
+تعتمد الأداة على اعتماديتي بايثون أساسيتين:
+- `arabic-reshaper` لتشكيل الحروف العربية حسب السياق.
+- `python-bidi==0.4.2` لمعالجة النصوص الثنائية الاتجاه (BiDi).
 
 ## المميزات
 
 - **`arfix`** — يصلح النص العربي مباشرة، من argument، أو pipe، أو ملف
 - **`smartcat`** — يشغّل أي أمر ويصلح الـ output بتاعه لحظيًا، سطر بسطر، أول ما يطلع
-- **Auto-wrap shell hook** — اختياريًا بيخلي `cat`، `echo`، `grep`، `head`، و`tail` تصلح العربي تلقائيًا، من غير ما تكتب حاجة زيادة
+- **Optional shell helpers** — توفر دوال اختيارية (`arfix_cat`، `arfix_grep`، `arfix_head`، `arfix_tail`) يمكن تحميلها يدويًا عند الحاجة (عبر `source scripts/arfix-shell-hook.sh` من مجلد المشروع) دون أن تستبدل أوامر النظام تلقائيًا
 - **النص غير العربي مش بيتلمس خالص** — السطور اللي مفيهاش حروف عربي بتعدي من غير أي تغيير، فمفيش حاجة تانية في شغلك هتتبوظ
 - **من غير أي اعتماديات (dependencies) أصلية** — بايثون خالص، بيتركب فورًا على Termux وأي توزيعة مبنية على Debian
 - **حزم `.deb` مخصصة** لـ Termux وأنظمة Debian-based، متبنية من نفس السورس
@@ -48,7 +52,7 @@ Termux والكتير من بيئات التيرمنال البسيطة في ل�
 - **Termux** (أندرويد) — الهدف الأساسي اللي المشروع اتعمل عشانه
 - **أي توزيعة لينكس مبنية على Debian** — Debian، Ubuntu، Linux Mint، Kali Linux، Pop!_OS، Raspberry Pi OS، MX Linux، elementary OS، Zorin OS، وأي توزيعة تانية مبنية على نظام حزم `dpkg`/`apt`
 
-الاتنين بياخدوا حزم `.deb` مخصصة ومتكاملة (شوف [التثبيت](#التثبيت)). الأداة الأساسية كمان مجرد بايثون خالص باعتمادية بايثون واحدة بس، فبتتركب عن طريق `pip` على أي نظام شغال بايثون 3.7+ — بما فيها التوزيعات اللي مش مبنية على Debian — رغم إن دي مش الهدف الأساسي للتعبئة (packaging).
+الاتنين بياخدوا حزم `.deb` مخصصة ومتكاملة (شوف [التثبيت](#التثبيت)). الأداة الأساسية مكتوبة ببايثون، وتعتمد على مكتبتين (`arabic-reshaper` و`python-bidi==0.4.2`)، وبتدعم Python 3.7+ — بما فيها التوزيعات اللي مش مبنية على Debian — رغم إن دي مش الهدف الأساسي للتعبئة (packaging).
 
 ## التثبيت
 
@@ -66,32 +70,36 @@ bash packaging/build-deb.sh
 
 ```bash
 dpkg -i arfix-termux.deb    # Termux (أندرويد)
-dpkg -i arfix-debian.deb    # Debian، Ubuntu، Mint، Kali، Pop!_OS، Raspberry Pi OS، وأي توزيعة تانية مبنية على Debian
+sudo dpkg -i arfix-debian.deb    # Debian، Ubuntu، Mint، Kali، Pop!_OS، Raspberry Pi OS، وأي توزيعة تانية مبنية على Debian
 ```
 
-كل حزمة بتركب حزمة البايثون، وتظبط أوامر `arfix` و`smartcat`، وتفعّل الـ shell auto-wrap hook — من غير أي أسئلة، من غير أي خطوات إضافية.
+كل حزمة تثبّت أداة بايثون وتوفّر أمري `arfix` و`smartcat`. دوال Shell Helpers اختيارية، ويمكن تحميلها يدويًا عند الحاجة.
 
-او قم بتحميل حزم `.deb` من releases و ثبتها مباشرة
 
-### الطريقة 2 — سكربت تركيب بأمر واحد
 
-بيشتغل بنفس الطريقة على Termux أو أي توزيعة مبنية على Debian، من غير ما تحتاج `dpkg`:
+### الطريقة 2 — سكربت التركيب
+
+يتطلب سكربت التركيب بيئة افتراضية بايثون مفعّلة:
 
 ```bash
 git clone https://github.com/MRX7014/arfix.git
 cd arfix
+python -m venv .venv
+source .venv/bin/activate
 bash scripts/install.sh
 ```
 
-### الطريقة 3 — pip (أي نظام شغال بايثون)
+### الطريقة 3 — التثبيت باستخدام pip داخل بيئة افتراضية
 
 ```bash
 git clone https://github.com/MRX7014/arfix.git
 cd arfix
-pip install --break-system-packages .
+python -m venv .venv
+source .venv/bin/activate
+pip install .
 ```
 
-مفيدة لو انت على نظام مش مبني على Debian (زي Arch أو Fedora) وعايز بس أوامر `arfix`/`smartcat` من غير تعبئة `.deb` أو إعداد الـ shell auto-wrap.
+مفيدة لو انت على نظام مش مبني على Debian (زي Arch أو Fedora) وعايز بس أوامر `arfix`/`smartcat` من غير تعبئة `.deb`.
 
 ## الاستخدام
 
@@ -116,19 +124,9 @@ smartcat ./my_script.sh
 smartcat ping example.com
 ```
 
-### Auto-wrap (من غير أي أمر خالص)
+### دوال الشل الاختيارية (Shell Helpers)
 
-لو الـ shell hook كان مفعّل وقت التركيب (وده الافتراضي مع `install.sh` والحزمتين `.deb`)، الأوامر الشائعة بتتلف تلقائيًا لباقي جلسة التيرمنال:
-
-```bash
-cat notes.txt      # العربي في الـ output بيتصلح تلقائيًا
-echo "..."         # نفس الحاجة
-grep "..." file    # نفس الحاجة
-head file.txt      # نفس الحاجة
-tail file.txt      # نفس الحاجة
-```
-
-مش هتحتاج تكتب `arfix` أو `smartcat` خالص للحالات دي — وأي برنامج تفاعلي بيرسم الشاشة بالكامل (زي `vim`، `nano`، `htop`) مش بيتأثر، لأن دول بيرسموا على الشاشة مباشرة مش بيطبعوا سطور.
+توفر الأداة دوال شل اختيارية (`arfix_cat`، `arfix_grep`، `arfix_head`، `arfix_tail`) يمكن تحميلها يدويًا عند الحاجة (عبر تنفيذ `source scripts/arfix-shell-hook.sh` من مجلد المشروع) دون أن تستبدل أوامر النظام تلقائيًا.
 
 ### كمكتبة بايثون
 
@@ -146,11 +144,10 @@ print(fix("some arabic text here"))
 arfix -u
 ```
 
-ده أوتوماتيكي بالكامل ومحتاجش أي خطوة إضافية منك، سواء على Termux أو أي توزيعة مبنية على Debian:
+يعتمد سلوك الإزالة على طريقة التثبيت:
 
-1. بيشيل الـ auto-wrap block من `~/.bashrc`
-2. بيشيل حزمة `arfix` بتاعة البايثون
-3. بيشيل تسجيل حزمة `.deb`، لو arfix كان متركب بالطريقة دي
+1. في حالة التثبيت المحلي أو داخل بيئة افتراضية (venv)، يتم إلغاء تثبيت حزمة البايثون وإزالة كتلة الـ legacy من `~/.bashrc` فقط عند وجود علامتي البداية والنهاية.
+2. في حالة التثبيت عبر حزم Debian أو Termux (`.deb`), تتم الإزالة عبر مدير الحزم (`sudo dpkg -r arfix` أو `dpkg -r arfix`).
 
 ## هيكل المشروع
 
@@ -160,14 +157,14 @@ arfix/
 │   ├── __init__.py              # إعادة تصدير للـ public API (fix, main, إلخ)
 │   ├── core.py                  # منطق اكتشاف العربي، الـ shaping، والـ BiDi
 │   ├── cli.py                   # أوامر `arfix` / `smartcat` في سطر الأوامر
-│   └── uninstall.py             # منطق الإزالة الكاملة والأوتوماتيكية لـ `arfix -u`
+│   └── uninstall.py             # منطق الإزالة لـ `arfix -u` حسب نوع التثبيت
 ├── scripts/
 │   ├── install.sh                # سكربت التركيب بأمر واحد
-│   └── arfix-shell-hook.sh       # تعريفات دوال الشل لميزة الـ auto-wrap
+│   └── arfix-shell-hook.sh       # تعريفات دوال الشل الاختيارية
 ├── packaging/
 │   ├── build-deb.sh             # بيبني نسختي الـ .deb من السورس
-│   ├── deb-termux/DEBIAN/       # control / postinst / prerm لنسخة Termux
-│   └── deb-debian/DEBIAN/       # control / postinst / prerm لنسخة Debian-based
+│   ├── deb-termux/DEBIAN/       # control / postinst / postrm لنسخة Termux
+│   └── deb-debian/DEBIAN/       # control / postinst / postrm لنسخة Debian-based
 ├── pyproject.toml               # بيانات الحزمة ونقاط الدخول
 ├── LICENSE
 └── README.md

@@ -1,42 +1,50 @@
 #!/usr/bin/env bash
-# scripts/install.sh - one-command installer for arfix
-# Usage: bash scripts/install.sh   (from the repo root, or from anywhere)
 
-set -e
+set -Eeuo pipefail
 
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PYTHON="${PYTHON:-python}"
+
+echo "==> Checking Python..."
+
+if ! command -v "$PYTHON" >/dev/null 2>&1; then
+    echo "Error: Python interpreter not found: $PYTHON"
+    exit 1
+fi
+
+if ! "$PYTHON" -c 'import sys; sys.exit(0 if sys.prefix != sys.base_prefix else 1)'; then
+    echo "Error: Please activate a Python virtual environment first."
+    echo "Example: source ~/nexus-arabic/venv/bin/activate"
+    exit 1
+fi
 
 echo "==> Checking pip..."
-if ! command -v pip >/dev/null 2>&1; then
-    echo "pip not found. Attempting to install it..."
-    pkg install python -y 2>/dev/null || apt install python3-pip -y
+
+if ! "$PYTHON" -m pip --version >/dev/null 2>&1; then
+    echo "Error: pip is not available in this Python environment."
+    exit 1
 fi
 
 echo "==> Installing arfix..."
-pip install --break-system-packages -e "$REPO_ROOT" -q
 
-echo "==> Quick test..."
-if command -v arfix >/dev/null 2>&1; then
-    echo "Success!"
-else
-    echo "Install finished but arfix was not found in PATH."
-    echo "Try: export PATH=\$PATH:~/.local/bin"
-    echo "and add it to ~/.bashrc to keep it working."
-fi
+"$PYTHON" -m pip install -e "$REPO_ROOT"
 
-# Install the auto-wrap hook into .bashrc automatically
-HOOK_SRC="$REPO_ROOT/scripts/arfix-shell-hook.sh"
-BASHRC="$HOME/.bashrc"
+SCRIPTS_DIR="$("$PYTHON" -c 'import sysconfig; print(sysconfig.get_path("scripts"))')"
 
-if [ -f "$HOOK_SRC" ]; then
-    if grep -q "arfix auto-wrap" "$BASHRC" 2>/dev/null; then
-        echo "==> auto-wrap already present in .bashrc, skipping."
-    else
-        echo "" >> "$BASHRC"
-        cat "$HOOK_SRC" >> "$BASHRC"
-        echo "==> Auto-wrap added to .bashrc. Run: source ~/.bashrc  (or open a new terminal)"
+echo "==> Verifying installation..."
+
+for executable in arfix smartcat; do
+    if [ ! -x "$SCRIPTS_DIR/$executable" ]; then
+        echo "Error: $executable was not found in $SCRIPTS_DIR"
+        exit 1
     fi
-fi
+done
+
+"$SCRIPTS_DIR/arfix" --help >/dev/null
+
+echo "==> Installation successful!"
+echo "Python: $("$PYTHON" --version)"
+echo "Scripts: $SCRIPTS_DIR"
 
 echo ""
 echo "Try:"

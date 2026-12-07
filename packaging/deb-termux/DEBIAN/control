@@ -3,9 +3,8 @@ Version: 1.0.0
 Section: utils
 Priority: optional
 Architecture: all
-Maintainer: xenoZ0x <noreply@example.com>
-Description: Fix Arabic text rendering (reshaping + BiDi) in terminals - Termux build
- Reshapes Arabic text (connects letters) and applies correct RTL
- ordering so it displays correctly in terminals that don't support
- Arabic shaping/BiDi natively (e.g. Termux). Provides two commands:
- arfix (fix text directly) and smartcat (wrap any command's output).
+Depends: python
+Maintainer: MOHAMED SAYED AHMED <ghost.bmg2011@gmail.com>
+Description: Fix Arabic text rendering in Termux
+ Arabic shaping and bidirectional text processing for Termux.
+ Provides arfix and smartcat commands.
