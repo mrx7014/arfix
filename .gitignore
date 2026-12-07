@@ -1,5 +1,6 @@
 # Build artifacts
 *.deb
+!packages/*.deb
 *.tar.gz
 build/
 dist/

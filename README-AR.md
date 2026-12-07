@@ -1,5 +1,7 @@
 # arfix
 
+**Version:** `1.1.0`
+
 **المسؤول عن المشروع:** MOHAMED SAYED AHMED
 **بريد التواصل:** ghost.bmg2011@gmail.com
 
@@ -56,26 +58,24 @@ Termux والكتير من بيئات التيرمنال البسيطة في ل�
 
 ## التثبيت
 
-### الطريقة 1 — حزمة `.deb` (الأفضل لـ Termux والتوزيعات المبنية على Debian)
+### الطريقة 1 — حزم .deb الجاهزة
 
-ابني الحزم من السورس:
+تتوفر حزم جاهزة للتثبيت داخل مجلد `packages/`:
 
-```bash
-git clone https://github.com/MRX7014/arfix.git
-cd arfix
-bash packaging/build-deb.sh
-```
+- [arfix-debian.deb](packages/arfix-debian.deb) — لأنظمة Debian والتوزيعات المبنية عليها.
+- [arfix-termux.deb](packages/arfix-termux.deb) — تطبيق Termux على Android.
 
-ده بيطلعلك حزمتين منفصلتين، لأن Termux وأنظمة Debian العادية بيستخدموا هيكل نظام ملفات مختلف:
+على Debian والتوزيعات المبنية عليه:
 
 ```bash
-dpkg -i arfix-termux.deb    # Termux (أندرويد)
-sudo dpkg -i arfix-debian.deb    # Debian، Ubuntu، Mint، Kali، Pop!_OS، Raspberry Pi OS، وأي توزيعة تانية مبنية على Debian
+sudo apt install ./packages/arfix-debian.deb
 ```
 
-كل حزمة تثبّت أداة بايثون وتوفّر أمري `arfix` و`smartcat`. دوال Shell Helpers اختيارية، ويمكن تحميلها يدويًا عند الحاجة.
+على Termux:
 
-
+```bash
+dpkg -i ./packages/arfix-termux.deb
+```
 
 ### الطريقة 2 — سكربت التركيب
 
@@ -178,6 +178,35 @@ arfix/
 - **`cli.py`** مسؤول عن الـ argument parsing وأوامر `arfix`/`smartcat`، وبياخد من `core.py`.
 - **`uninstall.py`** مسؤول عن تنظيف `.bashrc`، وحذف حزمة pip، ومنطق حذف الـ `.deb` بتاع `arfix -u`، منفصل عن الـ argument parsing.
 - **`__init__.py`** بس بيعيد تصدير الـ public API، فـ `from arfix import fix` ونقاط الدخول في `pyproject.toml` (`arfix:main`, `arfix:run_wrapped`) فاضلة شغالة زي ما هي.
+
+
+```text
+arfix/
+├── arfix/                 # الحزمة الأساسية
+│   ├── __init__.py        # الواجهة العامة للحزمة
+│   ├── cli.py             # واجهة سطر الأوامر
+│   ├── core.py            # المنطق الأساسي لإصلاح العربية
+│   └── uninstall.py       # منطق إزالة الأداة
+├── assets/
+│   └── banner.jpg         # صورة المشروع
+├── packaging/
+│   └── build-deb.sh       # سكربت بناء حزم Debian
+├── packages/
+│   ├── arfix-debian.deb   # حزمة Debian
+│   └── arfix-termux.deb   # حزمة Termux
+├── scripts/
+│   ├── arfix-shell-hook.sh
+│   └── install.sh         # سكربت التثبيت
+├── tests/
+│   ├── test_cli.py
+│   ├── test_core.py
+│   └── test_uninstall.py
+├── CHANGELOG.md           # سجل التغييرات
+├── LICENSE                # الرخصة
+├── README.md              # التوثيق الإنجليزي
+├── README-AR.md           # التوثيق العربي
+└── pyproject.toml         # إعدادات المشروع
+```
 
 ## طريقة عمل الأداة
 

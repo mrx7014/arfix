@@ -1,5 +1,7 @@
 # arfix
 
+**Version:** `1.1.0`
+
 **Maintainer:** MOHAMED SAYED AHMED
 **Contact:** ghost.bmg2011@gmail.com
 
@@ -65,33 +67,23 @@ The source code can also be installed in a Python virtual environment on other s
 
 ## Installation
 
-### Option 1 — `.deb` packages
+### Option 1 — Install prebuilt .deb packages
 
-Build the packages from the source repository:
+Ready-to-install packages are available in the `packages/` directory:
 
-```bash
-git clone https://github.com/MRX7014/arfix.git
-cd arfix
-bash packaging/build-deb.sh
-```
-
-The build script creates two packages:
-
-- `arfix-termux.deb` for Termux.
-- `arfix-debian.deb` for Debian-based Linux distributions.
-
-Install only the package matching your environment.
-
-On Termux:
-
-```bash
-dpkg -i ./arfix-termux.deb
-```
+- [arfix-debian.deb](packages/arfix-debian.deb) — Debian-based Linux.
+- [arfix-termux.deb](packages/arfix-termux.deb) — Termux on Android.
 
 On Debian-based Linux:
 
 ```bash
-sudo dpkg -i ./arfix-debian.deb
+sudo apt install ./packages/arfix-debian.deb
+```
+
+On Termux:
+
+```bash
+dpkg -i ./packages/arfix-termux.deb
 ```
 
 Each package includes the required Python wheels and installs arfix in a dedicated virtual environment.
@@ -197,6 +189,35 @@ The `arfix` package is split by concern rather than kept as one file:
 - **`cli.py`** owns argument parsing and the `arfix`/`smartcat` entry points, and imports from `core.py`.
 - **`uninstall.py`** owns the `.bashrc` cleanup, pip uninstall, and `.deb` removal logic for `arfix -u`, independent of argument parsing.
 - **`__init__.py`** just re-exports the public API, so `from arfix import fix` and the `pyproject.toml` console-script entry points (`arfix:main`, `arfix:run_wrapped`) keep working unchanged.
+
+
+```text
+arfix/
+├── arfix/
+│   ├── __init__.py
+│   ├── cli.py
+│   ├── core.py
+│   └── uninstall.py
+├── assets/
+│   └── banner.jpg
+├── packaging/
+│   └── build-deb.sh
+├── packages/
+│   ├── arfix-debian.deb
+│   └── arfix-termux.deb
+├── scripts/
+│   ├── arfix-shell-hook.sh
+│   └── install.sh
+├── tests/
+│   ├── test_cli.py
+│   ├── test_core.py
+│   └── test_uninstall.py
+├── CHANGELOG.md
+├── LICENSE
+├── README.md
+├── README-AR.md
+└── pyproject.toml
+```
 
 ## How It Works
 
