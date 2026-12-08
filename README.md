@@ -178,7 +178,8 @@ arfix/
 │   └── deb-debian/DEBIAN/       # control / postinst / postrm for the Debian-based build
 ├── pyproject.toml               # Package metadata and entry points
 ├── LICENSE
-└── README.md
+├── README.md
+└── README-AR.md                 # Arabic translation of this README
 ```
 
 ### Code organization

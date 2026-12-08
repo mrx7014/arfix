@@ -1,54 +1,73 @@
-import unittest
+"""Regression tests for shaping and mixed-direction text."""
 
 from arfix import fix, fix_line, has_arabic
 
 
-class TestArabicCore(unittest.TestCase):
-
-    def test_detect_arabic(self):
-        self.assertTrue(has_arabic("مرحبا"))
-        self.assertFalse(has_arabic("Hello NEXUS"))
-
-    def test_english_unchanged(self):
-        text = "Welcome to NEXUS"
-        self.assertEqual(fix(text), text)
-
-    def test_arabic_is_processed(self):
-        text = "مرحبا بك في NEXUS"
-        result = fix(text)
-        self.assertNotEqual(result, text)
-        self.assertTrue(result)
-
-    def test_mixed_text(self):
-        text = "مرحبا NEXUS version 2026"
-        result = fix(text)
-        self.assertTrue(result)
-        self.assertIn("NEXUS", result)
-        self.assertIn("2026", result)
-
-    def test_numbers(self):
-        text = "الإصدار 2026 جاهز"
-        result = fix(text)
-        self.assertIn("2026", result)
-
-    def test_empty_text(self):
-        self.assertEqual(fix(""), "")
-
-    def test_multiple_lines(self):
-        text = "مرحبا\nWelcome\nNEXUS"
-        result = fix(text)
-        self.assertEqual(len(result.split("\n")), 3)
-
-    def test_fix_line_without_arabic(self):
-        text = "Python 3.14"
-        self.assertEqual(fix_line(text), text)
-
-    def test_original_data_unchanged(self):
-        text = "مرحبا بك في NEXUS"
-        original = text[:]
-        fix(text)
-        self.assertEqual(text, original)
+def _has_presentation_forms(text):
+    return any(0xFB50 <= ord(ch) <= 0xFDFF or 0xFE70 <= ord(ch) <= 0xFEFF for ch in text)
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
+def test_has_arabic_true():
+    assert has_arabic("مرحبا")
+
+
+def test_has_arabic_false():
+    assert not has_arabic("hello world 123")
+
+
+def test_non_arabic_line_untouched():
+    assert fix_line("just plain english, 42% of it.") == "just plain english, 42% of it."
+
+
+def test_pure_arabic_is_shaped_and_reversed():
+    out = fix("مرحبا")
+    assert _has_presentation_forms(out)
+    assert out != "مرحبا"
+
+
+def test_mixed_line_keeps_url_intact():
+    out = fix('وش المقصود بس "عليه متاح في ksaonline.com"؟')
+    assert "ksaonline.com" in out
+
+
+def test_digits_not_reversed():
+    assert "1234" in fix("مرحبا 1234")
+
+
+def test_english_fragments_keep_order():
+    out = fix("Notes, and lists: مرحبا بالعالم. Done.")
+    assert out.startswith("Notes, and lists:")
+    assert out.endswith(". Done.")
+
+
+def test_latin_run_not_reversed_in_rtl_line():
+    assert "hello world" in fix("مرحبا hello world")
+
+
+def test_fix_is_idempotent():
+    src = "وش المقصود بس ksaonline.com؟"
+    once = fix(src)
+    assert fix(once) == once
+
+
+def test_fix_idempotent_mixed():
+    once = fix("Notes: مرحبا. Done.")
+    assert fix(once) == once
+
+
+def test_multiple_lines_and_original_unchanged():
+    src = "مرحبا\n\nhello"
+    out = fix(src)
+    assert out.split("\n")[1] == ""
+    assert out.split("\n")[2] == "hello"
+    original = "مرحبا بك في NEXUS"
+    assert fix(original) and original == "مرحبا بك في NEXUS"
+
+
+def test_mixed_text_preserves_latin_and_numbers():
+    out = fix("مرحبا NEXUS version 2026")
+    assert "NEXUS" in out and "2026" in out
+
+
+def test_empty_text():
+    assert fix("") == ""
