@@ -1,45 +1,95 @@
 #!/usr/bin/env bash
-# packaging/build-deb.sh
-# Builds arfix-termux.deb and arfix-debian.deb from the repo source.
-# Usage: bash packaging/build-deb.sh
-#
-# Requires: dpkg-deb (part of dpkg on Debian/Ubuntu; install via
-# `apt install dpkg-dev` if missing. Can be run on any Linux system
-# with dpkg-deb available, even to build the Termux variant.)
+set -Eeuo pipefail
 
-set -e
-cd "$(dirname "$0")/.."   # repo root
-
-REPO_ROOT="$(pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PYTHON="${PYTHON:-python3}"
 BUILD_DIR="$(mktemp -d)"
 
+cleanup() {
+    rm -rf "$BUILD_DIR"
+}
+trap cleanup EXIT
+
+if ! command -v dpkg-deb >/dev/null 2>&1; then
+    echo "Error: dpkg-deb is required."
+    exit 1
+fi
+
+if ! command -v "$PYTHON" >/dev/null 2>&1; then
+    echo "Error: Python not found: $PYTHON"
+    exit 1
+fi
+
+WHEEL_DIR="$BUILD_DIR/wheels"
+mkdir -p "$WHEEL_DIR"
+
+echo "==> Building project and dependency wheels..."
+"$PYTHON" -m pip wheel \
+    --wheel-dir "$WHEEL_DIR" \
+    "$REPO_ROOT"
+
+if ! compgen -G "$WHEEL_DIR/*.whl" >/dev/null; then
+    echo "Error: no wheels were generated."
+    exit 1
+fi
+
 build_variant() {
-    local variant="$1"          # "termux" or "debian"
-    local src_dst="$2"          # path (relative to package root) where source lands
-    local out_name="arfix-${variant}.deb"
-
+    local variant="$1"
+    local bin_dir="$2"
+    local share_dir="$3"
+    local venv_dir="$4"
     local pkg_root="$BUILD_DIR/$variant"
+
+    echo
+    echo "==> Building $variant package..."
+
     mkdir -p "$pkg_root/DEBIAN"
-    mkdir -p "$pkg_root/$src_dst"
+    mkdir -p "$pkg_root/$bin_dir"
+    mkdir -p "$pkg_root/$share_dir/wheels"
 
-    cp -r "$REPO_ROOT/arfix" "$pkg_root/$src_dst/"
-    rm -rf "$pkg_root/$src_dst/arfix/__pycache__"
-    cp "$REPO_ROOT/pyproject.toml" "$pkg_root/$src_dst/"
-    cp "$REPO_ROOT/README.md" "$pkg_root/$src_dst/"
-    cp "$REPO_ROOT/scripts/arfix-shell-hook.sh" "$pkg_root/$src_dst/"
+    cp "$WHEEL_DIR"/*.whl "$pkg_root/$share_dir/wheels/"
+    chmod 644 "$pkg_root/$share_dir/wheels/"*.whl
 
-    cp "$REPO_ROOT/packaging/deb-$variant/DEBIAN/control" "$pkg_root/DEBIAN/"
-    cp "$REPO_ROOT/packaging/deb-$variant/DEBIAN/postinst" "$pkg_root/DEBIAN/"
-    cp "$REPO_ROOT/packaging/deb-$variant/DEBIAN/prerm" "$pkg_root/DEBIAN/"
-    chmod 755 "$pkg_root/DEBIAN/postinst" "$pkg_root/DEBIAN/prerm"
+    for file in control postinst postrm; do
+        cp "$REPO_ROOT/packaging/deb-$variant/DEBIAN/$file" \
+           "$pkg_root/DEBIAN/$file"
+    done
+
+    # Command wrappers point only to arfix's private environment.
+    cat > "$pkg_root/$bin_dir/arfix" <<WRAPPER
+#!/bin/sh
+exec "$venv_dir/bin/arfix" "\$@"
+WRAPPER
+
+    cat > "$pkg_root/$bin_dir/smartcat" <<WRAPPER
+#!/bin/sh
+exec "$venv_dir/bin/smartcat" "\$@"
+WRAPPER
+
+    chmod 755 "$pkg_root/DEBIAN/postinst"
+    chmod 755 "$pkg_root/DEBIAN/postrm"
+    chmod 755 "$pkg_root/$bin_dir/arfix"
+    chmod 755 "$pkg_root/$bin_dir/smartcat"
+
     find "$pkg_root" -type d -exec chmod 755 {} \;
 
-    dpkg-deb --build --root-owner-group "$pkg_root" "$REPO_ROOT/$out_name"
-    echo "==> built $out_name"
+    dpkg-deb --build --root-owner-group \
+        "$pkg_root" "$REPO_ROOT/arfix-$variant.deb"
+
+    echo "==> Built arfix-$variant.deb"
 }
 
-build_variant "termux" "data/data/com.termux/files/usr/share/arfix-src"
-build_variant "debian" "usr/share/arfix-src"
+build_variant \
+    "debian" \
+    "usr/bin" \
+    "usr/share/arfix" \
+    "/opt/arfix/venv"
 
-rm -rf "$BUILD_DIR"
-echo "==> done: arfix-termux.deb, arfix-debian.deb"
+build_variant \
+    "termux" \
+    "data/data/com.termux/files/usr/bin" \
+    "data/data/com.termux/files/usr/share/arfix" \
+    "/data/data/com.termux/files/usr/opt/arfix/venv"
+
+echo
+echo "==> Both package builds completed."

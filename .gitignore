@@ -1,5 +1,6 @@
 # Build artifacts
 *.deb
+!packages/*.deb
 *.tar.gz
 build/
 dist/
@@ -14,3 +15,13 @@ venv/
 
 # OS
 .DS_Store
+
+# Local backups and temporary files
+*.backup
+*.old
+backups/
+# Test and coverage artifacts
+.coverage
+htmlcov/
+.pytest_cache/
+update_docs.py

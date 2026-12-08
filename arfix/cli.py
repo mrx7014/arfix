@@ -11,54 +11,7 @@ import subprocess
 from arfix.core import fix, fix_line
 from arfix.uninstall import uninstall_self
 
-HELP_TEXT = """\
-arfix - Fix Arabic text rendering (reshaping + BiDi) in terminals
-        that don't support it natively (e.g. Termux)
-
-WHY:
-    Terminals like Termux print Arabic letters one by one, disconnected
-    and in the wrong (left-to-right) order, e.g. "hello" in Arabic
-    shows up as separate, unconnected letters instead of joined ones.
-    arfix reshapes the letters into their connected forms and reorders
-    them for correct right-to-left display, so any Arabic in your
-    terminal output looks normal — no special font or system locale
-    required.
-
-USAGE:
-    arfix <text>            Fix and print the given text directly
-    echo "..." | arfix       Fix text piped from another command
-    cat file.txt | arfix     Fix text piped from a file
-    arfix -f <file>          Fix and print a file's contents
-    arfix -h, --help         Show this help message
-    arfix -u, --uninstall    Remove arfix completely (see below)
-
-EXAMPLES:
-    arfix "some arabic text here"
-    echo "some arabic text here" | arfix
-    cat notes.txt | arfix
-    arfix -f notes.txt
-
-RELATED COMMAND:
-    smartcat <command> [args...]
-        Runs any command and fixes its output automatically, line by
-        line, as it's produced. Example:
-            smartcat cat notes.txt
-            smartcat ./my_script.sh
-
-AUTO-WRAP (no command needed):
-    If the shell hook was enabled during install, common commands
-    (cat, echo, grep, head, tail) already auto-fix Arabic output in
-    every new terminal session — you don't need to call arfix or
-    smartcat at all for those. Non-Arabic text always passes through
-    unchanged.
-
-UNINSTALLING:
-    arfix -u removes everything automatically in one step: the
-    shell-hook block from ~/.bashrc, the arfix Python package, and
-    the .deb package registration (if arfix was installed that way).
-    No further action is needed from you.
-"""
-
+HELP_TEXT = 'arfix - Fix Arabic text rendering in terminals\n\nDESCRIPTION:\n    Reshapes Arabic letters and applies right-to-left text ordering\n    so Arabic can display correctly in terminals.\n\nUSAGE:\n    arfix <text>              Fix and print text\n    arfix -f <file>            Fix and print a file\n    arfix                       Read text from standard input\n    arfix --help                Show this help\n    arfix --uninstall           Uninstall arfix\n\nEXAMPLES:\n    arfix "مرحبا بالعالم"\n    echo "مرحبا" | arfix\n    cat notes.txt | arfix\n    arfix -f notes.txt\n\nSMARTCAT:\n    smartcat <command> [args...]\n\n    Runs a command and fixes Arabic in its output line by line.\n    Standard output and standard error are combined.\n\n    Examples:\n        smartcat cat notes.txt\n        smartcat ./my_script.sh\n\nOPTIONAL SHELL HELPERS:\n    The file scripts/arfix-shell-hook.sh provides optional commands:\n        arfix_cat\n        arfix_grep\n        arfix_head\n        arfix_tail\n\n    They are not enabled automatically.\n    Load them manually with:\n        source scripts/arfix-shell-hook.sh\n\nUNINSTALLING:\n    arfix --uninstall\n\n    In a virtual environment, this removes arfix from that environment.\n    It does not remove system Debian packages.\n    Outside a virtual environment, the installer type is checked\n    before attempting package removal.\n'
 USAGE_LINE = "usage: arfix <text>  |  echo text | arfix  |  arfix -f <file>  |  arfix -h"
 
 
@@ -132,7 +85,10 @@ def run_wrapped():
         bufsize=1,
     )
     for line in proc.stdout:
-        sys.stdout.write(fix_line(line.rstrip("\n")) + "\n")
+        if line.endswith("\n"):
+            sys.stdout.write(fix_line(line[:-1]) + "\n")
+        else:
+            sys.stdout.write(fix_line(line))
         sys.stdout.flush()
     proc.wait()
     sys.exit(proc.returncode)
