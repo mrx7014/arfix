@@ -1,0 +1,14 @@
+#!/data/data/com.termux/files/usr/bin/sh
+set -eu
+
+PREFIX="/data/data/com.termux/files/usr"
+
+case "${1:-}" in
+    remove|purge)
+        echo "arfix: removing its private Python environment..."
+        rm -rf "$PREFIX/opt/arfix/venv"
+        rmdir "$PREFIX/opt/arfix" 2>/dev/null || true
+        ;;
+esac
+
+exit 0

@@ -1,28 +1,24 @@
 """
-arfix.uninstall - fully automatic removal of everything arfix set up.
-
-Isolated from arfix.cli so the uninstall procedure can be read, tested,
-or reused independently of argument parsing.
+arfix.uninstall - safely remove arfix from its current environment.
 """
 
 import os
 import shutil
 import subprocess
+import sys
 from typing import Optional
 
 
 def _remove_hook_from_bashrc() -> bool:
-    """Remove the arfix auto-wrap block from ~/.bashrc, if present."""
+    """Remove only the arfix auto-wrap block from ~/.bashrc."""
     bashrc = os.path.expanduser("~/.bashrc")
     if not os.path.isfile(bashrc):
         return False
-
     with open(bashrc, encoding="utf-8") as fh:
         content = fh.read()
 
     start_marker = "# ==== arfix auto-wrap"
     end_marker = "# ==== end arfix auto-wrap ===="
-
     start = content.find(start_marker)
     if start == -1:
         return False
@@ -30,110 +26,114 @@ def _remove_hook_from_bashrc() -> bool:
     if end == -1:
         return False
     end += len(end_marker)
-
-    # Also eat a single leading blank line we added before the block
     new_start = start
-    if (
-        new_start > 1
-        and content[new_start - 1] == "\n"
-        and content[new_start - 2] == "\n"
-    ):
+    if new_start >= 2 and content[new_start - 1] == "\n" and content[new_start - 2] == "\n":
         new_start -= 1
 
-    new_content = content[:new_start] + content[end:]
     with open(bashrc, "w", encoding="utf-8") as fh:
-        fh.write(new_content)
+        fh.write(content[:new_start] + content[end:])
     return True
 
 
 def _find_pip() -> Optional[str]:
+    """Find a pip executable available on PATH."""
     for candidate in ("pip3", "pip"):
         if shutil.which(candidate):
             return candidate
     return None
 
 
-def _uninstall_pip_package() -> bool:
-    """Uninstall the arfix pip package. Returns True on success."""
-    pip_cmd = _find_pip()
-    if not pip_cmd:
-        print("arfix: pip not found, could not uninstall the Python package")
-        return False
+def _is_virtual_env() -> bool:
+    return sys.prefix != sys.base_prefix
 
+
+def _package_venv_kind():
+    current = os.path.realpath(sys.prefix)
+    if current == os.path.realpath("/opt/arfix/venv"):
+        return "debian"
+    termux_prefix = os.environ.get("PREFIX", "/data/data/com.termux/files/usr")
+    termux_venv = os.path.realpath(os.path.join(termux_prefix, "opt", "arfix", "venv"))
+    if current == termux_venv:
+        return "termux"
+    return None
+
+
+def _uninstall_pip_package() -> bool:
+    """Uninstall arfix using an available pip executable."""
     result = subprocess.run(
-        [pip_cmd, "uninstall", "-y", "--break-system-packages", "arfix"],
-        capture_output=True,
-        text=True,
+        [sys.executable, "-m", "pip", "uninstall", "-y", "--break-system-packages", "arfix"],
+        capture_output=True, text=True,
     )
     if result.returncode != 0:
-        # retry without --break-system-packages for pip versions that reject it
         result = subprocess.run(
-            [pip_cmd, "uninstall", "-y", "arfix"],
-            capture_output=True,
-            text=True,
+            [sys.executable, "-m", "pip", "uninstall", "-y", "arfix"],
+            capture_output=True, text=True,
         )
-
     if result.returncode == 0:
         print("arfix: Python package uninstalled")
         return True
-
-    print("arfix: could not uninstall the Python package automatically")
-    print(result.stderr.strip())
+    print("arfix: could not uninstall the Python package")
+    if result.stderr.strip():
+        print(result.stderr.strip())
     return False
 
 
 def _is_installed_via_deb() -> bool:
-    if not shutil.which("dpkg"):
+    if not shutil.which("dpkg-query"):
         return False
-    return subprocess.run(["dpkg", "-s", "arfix"], capture_output=True).returncode == 0
+    result = subprocess.run(["dpkg-query", "-W", "-f=${Status}", "arfix"], capture_output=True, text=True)
+    return result.returncode == 0 and result.stdout.strip() == "install ok installed"
 
 
-def _schedule_deb_removal():
-    """
-    Schedule `dpkg -r arfix` to run right after this process exits.
-
-    We can't run it synchronously from inside arfix itself — dpkg would
-    be trying to remove the very file currently executing — so it's
-    detached to run a moment after this process ends.
-    """
-    dpkg_path = shutil.which("dpkg") or "dpkg"
-    needs_sudo = hasattr(os, "geteuid") and os.geteuid() != 0
-    cmd = (["sudo"] if needs_sudo else []) + [dpkg_path, "-r", "arfix"]
-    subprocess.Popen(
-        ["sh", "-c", "sleep 1; " + " ".join(cmd) + " >/dev/null 2>&1"],
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True,
-    )
-    print("arfix: removing .deb package registration...")
+def _remove_deb_package() -> bool:
+    dpkg = shutil.which("dpkg")
+    if not dpkg:
+        print("arfix: dpkg not found")
+        return False
+    command = [dpkg, "-r", "arfix"]
+    if _package_venv_kind() != "termux" and hasattr(os, "geteuid") and os.geteuid() != 0:
+        sudo = shutil.which("sudo")
+        if not sudo:
+            print("arfix: sudo not found. Run: sudo dpkg -r arfix")
+            return False
+        command.insert(0, sudo)
+    result = subprocess.run(command)
+    if result.returncode == 0:
+        print("arfix: system package removed")
+        return True
+    print("arfix: system package removal failed")
+    return False
 
 
 def uninstall_self():
-    """
-    Removes everything the installer set up, fully automatically:
-      1. The auto-wrap block from ~/.bashrc
-      2. The arfix pip package itself
-      3. The .deb registration, if arfix was installed that way
-
-    No further action is required from the user.
-    """
+    """Remove arfix using the package manager that owns its installation."""
     print("arfix: uninstalling...")
-
-    if _remove_hook_from_bashrc():
-        print("arfix: removed auto-wrap block from ~/.bashrc")
+    package_kind = _package_venv_kind()
+    removed = False
+    if package_kind:
+        print(f"arfix: {package_kind} package environment detected")
+        if _is_installed_via_deb():
+            removed = _remove_deb_package()
+        else:
+            print("arfix: package registration was not found")
+            print("arfix: refusing to remove files manually")
+    elif _is_virtual_env():
+        print("arfix: development virtual environment detected")
+        print("arfix: system packages will not be touched")
+        removed = _uninstall_pip_package()
+    elif _is_installed_via_deb():
+        print("arfix: system package detected")
+        removed = _remove_deb_package()
     else:
-        print("arfix: no auto-wrap block found in ~/.bashrc (nothing to remove)")
+        removed = _uninstall_pip_package()
 
-    installed_via_deb = _is_installed_via_deb()
+    if removed and _remove_hook_from_bashrc():
+        print("arfix: removed old auto-wrap block from ~/.bashrc")
+    print("\narfix: uninstall complete. Restart your terminal (or run 'source ~/.bashrc')")
 
-    _uninstall_pip_package()
 
-    if installed_via_deb:
-        _schedule_deb_removal()
-
-    print("")
-    print(
-        "arfix: uninstall complete. Restart your terminal (or run 'source ~/.bashrc')"
-    )
-    print("       to make sure cat/echo/grep/head/tail are back to normal.")
+__all__ = [
+    "_remove_hook_from_bashrc", "_is_virtual_env", "_package_venv_kind",
+    "_find_pip", "_uninstall_pip_package", "_is_installed_via_deb",
+    "_remove_deb_package", "uninstall_self",
+]

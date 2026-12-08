@@ -1,4 +1,10 @@
 # arfix
+
+**Version:** `1.1.0`
+
+**Maintainer:** MOHAMED SAYED AHMED
+**Contact:** ghost.bmg2011@gmail.com
+
 <img src="assets/banner.jpg">
 
 **Fix broken Arabic text rendering in the terminal — built for Termux and every Debian-based Linux distribution.**
@@ -27,73 +33,84 @@ This isn't a font problem, and installing a "better" font does not fix it. The t
 
 This works with **any regular font** that includes Arabic Unicode glyphs. No special font, no system locale configuration, no terminal emulator switch required.
 
-### Why it installs cleanly on Termux specifically
+### Dependencies and compatibility
 
-Earlier iterations of this tool depended on the `python-bidi` package for BiDi reordering. Recent versions of `python-bidi` require compiling a Rust extension via `maturin`, and Rust's `aarch64-unknown-linux-android` target isn't supported by `rustup` — so installation fails outright on Termux.
+The current implementation uses two Python dependencies:
 
-`arfix` avoids this entirely. It depends only on [`arabic-reshaper`](https://pypi.org/project/arabic-reshaper/) (pure Python, no compiled extensions) for shaping, and implements its own minimal, pure-Python BiDi pass for the common terminal-output case (a line of Arabic text, optionally mixed with Latin text or digits). No Rust, no native build step, no compiler needed — installation is instant on Termux, and on any Debian-based distribution, out of the box.
+- `arabic-reshaper` for Arabic contextual glyph shaping.
+- `python-bidi==0.4.2` for Unicode bidirectional text processing.
+
+The project does not implement its own complete BiDi algorithm. The pinned
+`python-bidi` version is used to keep the dependency version explicit.
+
+Installation requirements and compatibility depend on the Python environment
+and the availability of the required dependency packages.
 
 ## Features
 
-- **`arfix`** — fix Arabic text directly, from an argument, a pipe, or a file
-- **`smartcat`** — run any command and fix its output live, line by line, as it's produced
-- **Auto-wrap shell hook** — optionally makes `cat`, `echo`, `grep`, `head`, and `tail` fix Arabic output automatically, with no extra typing
-- **Non-Arabic text is never touched** — lines without Arabic characters pass through completely unchanged, so nothing else in your workflow breaks
-- **Zero native dependencies** — pure Python, installs instantly on Termux and any Debian-based distribution
-- **Dedicated `.deb` packages** for both Termux and Debian-based systems, built from the same source
-- **Clean, fully automatic uninstall** — one command removes everything it set up
+- **`arfix`** — process Arabic text supplied as an argument, through stdin, or from a file.
+- **`smartcat`** — run a command and process its combined output line by line while preserving its exit status.
+- **Optional shell helpers** — provide `arfix_cat`, `arfix_grep`, `arfix_head`, and `arfix_tail`; load them manually when needed.
+- **Non-Arabic text remains unchanged** — lines without Arabic characters pass through without modification.
+- **Python-based implementation** — uses `arabic-reshaper` and `python-bidi==0.4.2`.
+- **Dedicated `.deb` packages** — separate packages for Termux and Debian-based systems, with bundled dependencies and an isolated Python environment.
+- **Package-aware uninstall** — removes the package-managed installation, or the development installation from its active virtual environment.
 
 ## Supported Platforms
 
-`arfix` is built and packaged specifically for:
+`arfix` provides dedicated `.deb` packages for:
 
-- **Termux** (Android) — the primary target this project was built to fix
-- **Any Debian-based Linux distribution** — Debian, Ubuntu, Linux Mint, Kali Linux, Pop!_OS, Raspberry Pi OS, MX Linux, elementary OS, Zorin OS, and any other distribution built on the `dpkg`/`apt` packaging system
+- **Termux** (Android).
+- **Debian-based Linux distributions** using `dpkg`.
 
-Both get first-class, dedicated `.deb` packages (see [Installation](#installation)). The core tool is also plain Python with a single pure-Python dependency, so it installs via `pip` on any system running Python 3.7+ — including non-Debian-based distributions — even though those aren't the primary packaging target.
+The source code can also be installed in a Python virtual environment on other systems where the required Python dependencies are available.
 
 ## Installation
 
-### Option 1 — `.deb` package (recommended for Termux and Debian-based distributions)
+### Option 1 — Install prebuilt .deb packages
 
-Build the packages from source:
+Ready-to-install packages are available in the `packages/` directory:
+
+- [arfix-debian.deb](packages/arfix-debian.deb) — Debian-based Linux.
+- [arfix-termux.deb](packages/arfix-termux.deb) — Termux on Android.
+
+On Debian-based Linux:
+
+```bash
+sudo apt install ./packages/arfix-debian.deb
+```
+
+On Termux:
+
+```bash
+dpkg -i ./packages/arfix-termux.deb
+```
+
+Each package includes the required Python wheels and installs arfix in a dedicated virtual environment.
+
+### Option 2 — Install script
+
+The install script requires an active Python virtual environment.
 
 ```bash
 git clone https://github.com/MRX7014/arfix.git
 cd arfix
-bash packaging/build-deb.sh
-```
-
-This produces two separate packages, since Termux and standard Debian-based systems use different filesystem layouts:
-
-```bash
-dpkg -i arfix-termux.deb    # Termux (Android)
-dpkg -i arfix-debian.deb    # Debian, Ubuntu, Mint, Kali, Pop!_OS, Raspberry Pi OS, and other Debian-based distributions
-```
-
-Each package installs the Python package, sets up the `arfix` and `smartcat` commands, and enables the shell auto-wrap hook — no prompts, no follow-up steps.
-
-Or download `.deb` packages from releases and install it
-
-### Option 2 — One-command install script
-
-Works the same way on Termux or any Debian-based distribution, without needing `dpkg`:
-
-```bash
-git clone https://github.com/MRX7014/arfix.git
-cd arfix
+python3 -m venv .venv
+source .venv/bin/activate
 bash scripts/install.sh
 ```
 
-### Option 3 — pip (any system running Python)
+### Option 3 — Install with pip
+
+You can also install the project manually inside a virtual environment:
 
 ```bash
 git clone https://github.com/MRX7014/arfix.git
 cd arfix
-pip install --break-system-packages .
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install .
 ```
-
-Useful if you're on a non-Debian-based system (e.g. Arch, Fedora) and just want the `arfix`/`smartcat` commands without the `.deb` packaging or shell auto-wrap setup.
 
 ## Usage
 
@@ -105,7 +122,7 @@ echo "some arabic text here" | arfix   # fix text piped from another command
 cat notes.txt | arfix                  # fix text piped from a file
 arfix -f notes.txt                     # fix and print a file's contents directly
 arfix -h                               # show full usage help
-arfix -u                               # fully and automatically uninstall arfix
+arfix -u                               # uninstall arfix (behavior depends on installation type)
 ```
 
 ### `smartcat` — wrap any command automatically
@@ -118,19 +135,9 @@ smartcat ./my_script.sh
 smartcat ping example.com
 ```
 
-### Auto-wrap (no command needed at all)
+### Optional shell helpers
 
-If the shell hook was enabled during installation (it is by default with `install.sh` and both `.deb` packages), common commands are wrapped automatically for the rest of your terminal session:
-
-```bash
-cat notes.txt      # Arabic output fixed automatically
-echo "..."         # same
-grep "..." file    # same
-head file.txt      # same
-tail file.txt      # same
-```
-
-You never need to type `arfix` or `smartcat` for these — and any interactive full-screen program (`vim`, `nano`, `htop`, etc.) is unaffected, since those draw directly to the screen rather than printing lines.
+`arfix` provides optional shell helper functions (`arfix_cat`, `arfix_grep`, `arfix_head`, `arfix_tail`) that can be loaded manually when needed (e.g., by running `source scripts/arfix-shell-hook.sh` from the project directory). They do not replace system commands automatically.
 
 ### As a Python library
 
@@ -148,11 +155,10 @@ print(fix("some arabic text here"))
 arfix -u
 ```
 
-This is fully automatic and requires no follow-up action, on Termux or any Debian-based distribution alike:
+Uninstallation behavior depends on how `arfix` was installed:
 
-1. Removes the auto-wrap block from `~/.bashrc`
-2. Uninstalls the `arfix` Python package
-3. Removes the `.deb` package registration, if arfix was installed that way
+1. For pip/development installations in a virtual environment, it uninstalls the Python package and removes the legacy auto-wrap block from `~/.bashrc` only when both start and end markers exist.
+2. For Debian/Termux package installations (`.deb`), package removal is handled via the system package manager (`sudo dpkg -r arfix` or `dpkg -r arfix`).
 
 ## Project Structure
 
@@ -162,14 +168,14 @@ arfix/
 │   ├── __init__.py              # Thin public API re-export (fix, main, etc.)
 │   ├── core.py                  # Arabic detection, shaping, and BiDi logic
 │   ├── cli.py                   # `arfix` / `smartcat` command-line entry points
-│   └── uninstall.py             # Fully automatic removal logic for `arfix -u`
+│   └── uninstall.py             # Removal logic for `arfix -u` depending on installation type
 ├── scripts/
 │   ├── install.sh                # One-command installer
-│   └── arfix-shell-hook.sh       # Shell function definitions for the auto-wrap feature
+│   └── arfix-shell-hook.sh       # Optional shell helper function definitions
 ├── packaging/
 │   ├── build-deb.sh             # Builds both .deb variants from source
-│   ├── deb-termux/DEBIAN/       # control / postinst / prerm for the Termux build
-│   └── deb-debian/DEBIAN/       # control / postinst / prerm for the Debian-based build
+│   ├── deb-termux/DEBIAN/       # control / postinst / postrm for the Termux build
+│   └── deb-debian/DEBIAN/       # control / postinst / postrm for the Debian-based build
 ├── pyproject.toml               # Package metadata and entry points
 ├── LICENSE
 ├── README.md
@@ -184,6 +190,35 @@ The `arfix` package is split by concern rather than kept as one file:
 - **`cli.py`** owns argument parsing and the `arfix`/`smartcat` entry points, and imports from `core.py`.
 - **`uninstall.py`** owns the `.bashrc` cleanup, pip uninstall, and `.deb` removal logic for `arfix -u`, independent of argument parsing.
 - **`__init__.py`** just re-exports the public API, so `from arfix import fix` and the `pyproject.toml` console-script entry points (`arfix:main`, `arfix:run_wrapped`) keep working unchanged.
+
+
+```text
+arfix/
+├── arfix/
+│   ├── __init__.py
+│   ├── cli.py
+│   ├── core.py
+│   └── uninstall.py
+├── assets/
+│   └── banner.jpg
+├── packaging/
+│   └── build-deb.sh
+├── packages/
+│   ├── arfix-debian.deb
+│   └── arfix-termux.deb
+├── scripts/
+│   ├── arfix-shell-hook.sh
+│   └── install.sh
+├── tests/
+│   ├── test_cli.py
+│   ├── test_core.py
+│   └── test_uninstall.py
+├── CHANGELOG.md
+├── LICENSE
+├── README.md
+├── README-AR.md
+└── pyproject.toml
+```
 
 ## How It Works
 
